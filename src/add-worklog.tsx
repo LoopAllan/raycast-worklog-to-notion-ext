@@ -4,6 +4,7 @@ import {
   Cache,
   Form,
   getPreferenceValues,
+  type LaunchProps,
   popToRoot,
   showHUD,
   showToast,
@@ -16,6 +17,7 @@ import { fetchTicketSummary, normalizeTicketKey } from "./lib/jira";
 import { loadJournalContext, type JournalContext } from "./lib/journal-context";
 import { createNotionClient, isStaleContextError } from "./lib/notion";
 import { latestEntryEnd } from "./lib/position";
+import { parsePrefill, type Prefill } from "./lib/prefill";
 import { parseSections, type Section } from "./lib/sections";
 import { currentTimeSlot, normalizeTime, parseHhmm, resolveEndTime } from "./lib/time";
 import { writeWorklog } from "./lib/write-worklog";
@@ -89,13 +91,15 @@ function tryNormalize(value: string): { value?: string; error?: string } {
   }
 }
 
-export default function Command() {
-  const [timeStart, setTimeStart] = useState(currentTimeSlot());
-  const [timeEnd, setTimeEnd] = useState("");
+export default function Command(props: LaunchProps<{ launchContext?: Prefill }>) {
+  // Values handed over by a deeplink (e.g. a batch of entries prepared elsewhere) prefill the form.
+  const [prefill] = useState(() => parsePrefill(props.launchContext));
+  const [timeStart, setTimeStart] = useState(prefill.timeStart ?? currentTimeSlot());
+  const [timeEnd, setTimeEnd] = useState(prefill.timeEnd ?? "");
   // Read once per form: the most used actions come first and the last one is preselected.
   const [actionUsage] = useState(() => loadActionUsage(actionCache));
   const rankedActions = useMemo(() => rankActions(actionUsage.counts), [actionUsage]);
-  const [action, setAction] = useState(actionUsage.last);
+  const [action, setAction] = useState(prefill.action ?? actionUsage.last);
   const [errors, setErrors] = useState<Partial<Record<keyof FormValues, string>>>({});
   const [isSubmitting, setIsSubmitting] = useState(false);
   const [ticketLine, setTicketLine] = useState<string>();
@@ -112,6 +116,9 @@ export default function Command() {
       ({ rootBlocks }) => setLastEndHint(latestEntryEnd(rootBlocks) ?? "今天還沒有紀錄"),
       () => setLastEndHint("無法讀取"),
     );
+    if (prefill.ticket) {
+      prefetchTicket(prefill.ticket);
+    }
   }, []);
 
   function ticketSummary(key: string): Promise<string> {
@@ -260,12 +267,14 @@ export default function Command() {
         id="ticket"
         title="Jira Ticket"
         placeholder="VIPOP-xxxxx / PMOJBVIP-xxxxx（選填）"
+        defaultValue={prefill.ticket}
         error={errors.ticket}
         onBlur={(event) => prefetchTicket(event.target.value ?? "")}
       />
       <Form.TextArea
         id="description"
         title="Description"
+        defaultValue={prefill.description}
         placeholder={[
           "每一行是一個 block，空行會略過",
           "- 「- 」或「* 」開頭會變成項目符號",
