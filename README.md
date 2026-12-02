@@ -44,6 +44,26 @@ Raycast 不允許 extension 自帶預設的全域快捷鍵，需要手動設定�
 
 `⌘↵`（Windows 為 `Ctrl+↵`）送出。
 
+## 用 deeplink 預填表單
+
+`launchContext` 帶入的欄位會成為表單的初始值，打開後仍要自己確認並按 `⌘↵` 送出：
+
+```
+raycast://extensions/v_allan/worklog-to-notion/add-worklog?launchContext=<URL encode 後的 JSON>
+```
+
+```json
+{
+  "timeStart": "1330",
+  "timeEnd": "1545",
+  "action": "實作",
+  "ticket": "VIPOP-49500",
+  "description": "第一行\n    - 縮排項目"
+}
+```
+
+欄位都是選填的字串；不認得的欄位和不在清單內的 action 會被忽略。
+
 ## 寫入規則
 
 1. 在 database 找 Date 落在今天（本地時區）的第一個頁面。
